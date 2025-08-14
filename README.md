@@ -1,6 +1,6 @@
 # TP Banco de Dados
 
-Grupo: Pedro Parentoni de Almeida, 
+Grupo: Pedro Parentoni de Almeida, Gabriel Boseja Soares, Luis Gustavo Meira Camargos
 
 Como executar:
     - Ative ou crie a venv python
