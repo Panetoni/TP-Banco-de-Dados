@@ -1,6 +1,10 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from datetime import datetime
+from django.contrib.auth.models import User
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
 
 # Choice Fields
 GENERO_CHOICES = [
@@ -85,6 +89,7 @@ MOBILIDADE_MODALIDADE_CHOICES = [
 ]
 
 
+
 # Relationships
 class PessoaIdioma(models.Model):
     pessoa = models.ForeignKey('Pessoa', on_delete=models.CASCADE)
@@ -120,98 +125,92 @@ class Curso(models.Model):
     def __str__(self):
         return self.nome
 
-class Pessoa(models.Model):
-    # Chave primária
-    cpf = models.IntegerField(primary_key=True, unique=True)
+def default_email():
+    return {"institucional": "", "pessoal": ""}
 
-    # Inteiros
+class Pessoa(models.Model):
+    cpf = models.BigIntegerField(primary_key=True, unique=True)
     semestres_participados = models.IntegerField(default=0, null=True, blank=True)
 
-    # Strings / CharFields
     nome = models.CharField(max_length=100)
     nome_pai = models.CharField(max_length=100, null=True, blank=True)
     nome_mae = models.CharField(max_length=100, null=True, blank=True)
     matricula = models.CharField(max_length=50, unique=True, null=True, blank=True)
     genero = models.CharField(max_length=1, choices=GENERO_CHOICES, default='', blank=True, null=True)
     categoria = models.CharField(max_length=1, choices=CATEGORIA_CHOICES, default='', blank=True, null=True)
-    # Datas
+
     data_nascimento = models.DateField(null=True, blank=True)
 
-    # Campos compostos JSON
-    email = models.JSONField(default=dict)        # Espera dict com 'institucional' e 'pessoal'
-    passaporte = models.JSONField(default=dict)   # Espera dict com 'numero' e 'validade'
-    telefones = models.JSONField(default=list)    # Lista de strings (telefones)
-    enderecos = models.JSONField(default=list)    # Lista de strings (endereços)
-    
-    
+    email = models.JSONField(default=default_email)
+    passaporte = models.JSONField(default=dict, blank=True)
+    telefones = models.JSONField(default=list, blank=True)
+    enderecos = models.JSONField(default=list, blank=True)
+
     cursando = models.ForeignKey(
         Curso,
-        on_delete=models.PROTECT,  # ou CASCADE, dependendo do comportamento desejado
+        on_delete=models.PROTECT,
         related_name='pessoas',
-        null=True,  # ou False, se for obrigatório associar um curso
+        null=True,
         blank=True
     )
-    
+
     proeficiencia = models.ManyToManyField(
         Idioma,
         through=PessoaIdioma,
         related_name='pessoas',
         blank=True
     )
-    
+
     def clean(self):
-        # Validação email
-        chaves_email = {"institucional", "pessoal"}
-        if not isinstance(self.email, dict):
-            raise ValidationError({"email": "O campo email deve ser um objeto JSON."})
-        if set(self.email.keys()) != chaves_email:
-            raise ValidationError({"email": f"O campo email deve conter as chaves: {', '.join(chaves_email)}"})
+        # --- Email ---
+        email = self.email or {}
+        for chave in ("institucional", "pessoal"):
+            email.setdefault(chave, "")
+        self.email = email  # garante que sempre exista
 
-        # Validação passaporte
-        if not isinstance(self.passaporte, dict):
-            raise ValidationError({"passaporte": "O campo passaporte deve ser um objeto JSON."})
-
-        # Proteção para evitar erro se self.passaporte for None
+        # --- Passaporte ---
         passaporte = self.passaporte or {}
+        if not isinstance(passaporte, dict):
+            raise ValidationError({"__all__": "O campo passaporte deve ser um objeto JSON."})
 
-        # Verifica se 'numero' existe e não é vazio
-        numero = passaporte.get('numero')
-        if not numero:
-            raise ValidationError({"passaporte": "O campo 'numero' do passaporte é obrigatório."})
-
-        # 'validade' pode ser opcional, mas se presente deve ser válida
+        numero = passaporte.get('numero', '')
         validade = passaporte.get('validade')
+
+        # Número obrigatório apenas se houver algum dado preenchido no passaporte
+        if (numero == '' and validade not in [None, '']):
+            raise ValidationError({"__all__": "O campo 'numero' do passaporte é obrigatório se houver validade preenchida."})
+
         if validade not in [None, '']:
             try:
-                from datetime import datetime
                 if isinstance(validade, str):
                     datetime.strptime(validade, '%Y-%m-%d')
             except Exception:
-                raise ValidationError({"passaporte": "A validade do passaporte deve estar no formato AAAA-MM-DD."})
+                raise ValidationError({"__all__": "A validade do passaporte deve estar no formato AAAA-MM-DD."})
 
-        # Validação telefones
-        if not isinstance(self.telefones, list):
+        self.passaporte = passaporte
+
+        # --- Telefones ---
+        telefones = self.telefones or []
+        if not isinstance(telefones, list):
             raise ValidationError({"telefones": "O campo telefones deve ser uma lista."})
-        for numero in self.telefones:
-            if not isinstance(numero, str):
+        for num in telefones:
+            if not isinstance(num, str):
                 raise ValidationError({"telefones": "Os números de telefone devem ser strings."})
-            if not (numero.startswith('+') and numero[1:].isdigit()) and not numero.isdigit():
-                raise ValidationError({
-                    "telefones": "Os números de telefone devem conter apenas dígitos ou começar com '+' seguido de dígitos."
-                })
+            if not (num.startswith('+') and num[1:].isdigit()) and not num.isdigit():
+                raise ValidationError({"telefones": "Os números de telefone devem conter apenas dígitos ou começar com '+' seguido de dígitos."})
+        self.telefones = telefones
 
-        # Validação endereços
-        if not isinstance(self.enderecos, list):
+        # --- Endereços ---
+        enderecos = self.enderecos or []
+        if not isinstance(enderecos, list):
             raise ValidationError({"enderecos": "O campo endereços deve ser uma lista."})
-        for endereco in self.enderecos:
+        for endereco in enderecos:
             if not isinstance(endereco, str):
                 raise ValidationError({"enderecos": "Cada endereço deve ser uma string."})
-
-
+        self.enderecos = enderecos
 
     def __str__(self):
         return self.nome
-
 class Convenio(models.Model):
     nome = models.CharField(max_length=100, unique=True, primary_key=True)
     status = models.CharField(max_length=10, choices=STATUS_CONVENIO_CHOICES, default='Ativo')
@@ -331,7 +330,7 @@ class Edital(models.Model):
     tem_bolsa = models.BooleanField(default=False, help_text="Indica se o edital oferece bolsa.")
     ano_de_publicacao = models.IntegerField(help_text="Ano em que o edital foi publicado.")
     periodo_de_inscricao = models.JSONField(default=dict, help_text="Deve conter 'inicio' e 'fim' como datas no formato YYYY-MM-DD")
-    
+    saida = models.BooleanField(default=False, help_text="Indica se o edital é para candidatura de saída.")
     instituicoes = models.ManyToManyField(
         Instituicao,
         related_name='Participa',
@@ -425,7 +424,9 @@ class Mobilidade(models.Model):
     candidatura = models.OneToOneField(
         Candidatura,
         on_delete=models.CASCADE,
-        related_name='resultado'
+        related_name='resultado',
+        null =False,
+        blank=False,
     )
 
     id = models.AutoField(primary_key=True)
@@ -488,3 +489,18 @@ class Mobilidade(models.Model):
             elif hasattr(self.candidatura, 'candidatura_saida'):
                 self.tipo_de_mobilidade = 'Saída'
         super().save(*args, **kwargs)
+
+
+
+class Usuario(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='usuario')
+    pessoa = models.ForeignKey('Pessoa', on_delete=models.CASCADE, related_name='usuario', null=True, blank=True)
+
+    def __str__(self):
+        return self.user.get_full_name() or self.user.username
+    
+# Cria um usuário associado ao modelo User sempre que um novo usuário é criado
+@receiver(post_save, sender=User)
+def criar_usuario(sender, instance, created, **kwargs):
+    if created:
+        Usuario.objects.create(user=instance)

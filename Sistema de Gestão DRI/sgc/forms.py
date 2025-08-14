@@ -4,18 +4,18 @@ from .widgets import ListaDinamicaWidget
 from .models import Pessoa, Curso, Convenio, Instituicao, Pais, Edital, Candidatura, Candidatura_Entrada, Candidatura_Saida, Mobilidade
 from datetime import date
 
-class PessoaForm(forms.ModelForm):
-    email = forms.JSONField(widget=forms.HiddenInput(), required=False)
-    passaporte = forms.JSONField(widget=forms.HiddenInput(), required=False)
+import json
+from datetime import date
+from django import forms
 
+from django import forms
+from datetime import date
+from .models import Pessoa
+from .widgets import ListaDinamicaWidget
+
+class PessoaForm(forms.ModelForm):
     email_institucional = forms.EmailField(required=False)
     email_pessoal = forms.EmailField(required=False)
-
-    data_nascimento = forms.DateField(
-        required=True,
-        label="Data de Nascimento",
-        widget=forms.DateInput(attrs={'type': 'date'})
-    )
 
     passaporte_numero = forms.CharField(required=False, label="Número do Passaporte")
     passaporte_validade = forms.DateField(
@@ -24,65 +24,82 @@ class PessoaForm(forms.ModelForm):
         widget=forms.DateInput(attrs={'type': 'date'})
     )
 
-    telefones = forms.CharField(required=False, widget=ListaDinamicaWidget())
-    enderecos = forms.CharField(required=False, widget=ListaDinamicaWidget())
+    telefones = forms.JSONField(required=False, widget=ListaDinamicaWidget())
+    enderecos = forms.JSONField(required=False, widget=ListaDinamicaWidget())
 
     class Meta:
         model = Pessoa
         fields = [
             'cpf', 'nome', 'nome_pai', 'nome_mae', 'matricula',
-            'genero', 'categoria', 'data_nascimento', 'telefones', 'enderecos',
-            'email', 'passaporte', 'semestres_participados', 'cursando', 'proeficiencia',
+            'genero', 'categoria', 'data_nascimento',
+            'telefones', 'enderecos',
+            'semestres_participados', 'cursando', 'proeficiencia',
         ]
         widgets = {
+            'data_nascimento': forms.DateInput(attrs={'type': 'date'}),
             'telefones': ListaDinamicaWidget(),
             'enderecos': ListaDinamicaWidget(),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        if self.instance and self.instance.email:
-            self.fields['email_institucional'].initial = self.instance.email.get('institucional', '')
-            self.fields['email_pessoal'].initial = self.instance.email.get('pessoal', '')
-
-        if self.instance and self.instance.passaporte:
-            self.fields['passaporte_numero'].initial = self.instance.passaporte.get('numero', '')
-            self.fields['passaporte_validade'].initial = self.instance.passaporte.get('validade', '')
-
+        # Preencher campos “fantasmas”
         if self.instance:
-            self.fields['telefones'].initial = json.dumps(self.instance.telefones) if self.instance.telefones else '[]'
-            self.fields['enderecos'].initial = json.dumps(self.instance.enderecos) if self.instance.enderecos else '[]'
+            email = self.instance.email or {}
+            self.fields['email_institucional'].initial = email.get('institucional', '')
+            self.fields['email_pessoal'].initial = email.get('pessoal', '')
+
+            passaporte = self.instance.passaporte or {}
+            self.fields['passaporte_numero'].initial = passaporte.get('numero', '')
+            self.fields['passaporte_validade'].initial = passaporte.get('validade', '')
 
     def clean(self):
         cleaned_data = super().clean()
 
-        # Monta JSON do campo "email"
+        # Construir JSON do modelo
         cleaned_data['email'] = {
             'institucional': cleaned_data.get('email_institucional', ''),
             'pessoal': cleaned_data.get('email_pessoal', ''),
         }
 
-        # Monta JSON do campo "passaporte"
         validade = cleaned_data.get('passaporte_validade')
-        validade_str = validade.isoformat() if isinstance(validade, date) else None
+        validade_str = validade.isoformat() if isinstance(validade, date) else ''
         cleaned_data['passaporte'] = {
             'numero': cleaned_data.get('passaporte_numero', ''),
             'validade': validade_str,
         }
 
-        # Telefones e endereços (garante lista)
-        try:
-            cleaned_data['telefones'] = json.loads(cleaned_data.get('telefones') or '[]')
-        except Exception:
+        if cleaned_data.get('telefones') is None:
             cleaned_data['telefones'] = []
-
-        try:
-            cleaned_data['enderecos'] = json.loads(cleaned_data.get('enderecos') or '[]')
-        except Exception:
+        if cleaned_data.get('enderecos') is None:
             cleaned_data['enderecos'] = []
 
         return cleaned_data
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+
+        instance.email = {
+            'institucional': self.cleaned_data.get('email_institucional', ''),
+            'pessoal': self.cleaned_data.get('email_pessoal', '')
+        }
+
+        validade = self.cleaned_data.get('passaporte_validade')
+        validade_str = validade.isoformat() if validade else ''
+        instance.passaporte = {
+            'numero': self.cleaned_data.get('passaporte_numero', ''),
+            'validade': validade_str
+        }
+
+        instance.telefones = self.cleaned_data.get('telefones', [])
+        instance.enderecos = self.cleaned_data.get('enderecos', [])
+
+        if commit:
+            instance.save()
+        return instance
+
+
+
 
 
 class CursoForm(forms.ModelForm):
@@ -271,7 +288,7 @@ class EditalForm(forms.ModelForm):
         model = Edital
         fields = [
             'titulo', 'numero_identificador', 'pdf', 'tem_bolsa', 'ano_de_publicacao',
-            'instituicoes', 'inicio', 'fim', 'periodo_de_inscricao'
+            'instituicoes', 'inicio', 'fim', 'periodo_de_inscricao', 'saida'
         ]
 
     def __init__(self, *args, **kwargs):

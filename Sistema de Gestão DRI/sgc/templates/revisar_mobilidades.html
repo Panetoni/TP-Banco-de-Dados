@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Revisar Mobilidades</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container py-5">
+    <h2 class="mb-4 text-center">Mobilidades Registradas</h2>
+
+    {% if mobilidades %}
+        <div class="row row-cols-1 row-cols-md-2 g-4">
+            {% for mob in mobilidades %}
+                <div class="col">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Mobilidade - {{ mob.candidatura }}</h5>
+                            <p class="card-text"><strong>Tipo:</strong> {{ mob.tipo }}</p>
+                            <p class="card-text"><strong>Status:</strong> {{ mob.status }}</p>
+                            <p class="card-text"><strong>Programa:</strong> {{ mob.programa_de_mobilidade }}</p>
+                            <p class="card-text"><strong>Modalidade:</strong> {{ mob.modalidade }}</p>
+                            <p class="card-text">
+                                <strong>Período:</strong> {{ mob.data.inicio }} até {{ mob.data.fim }}
+                            </p>
+                            <p class="card-text">
+                                <strong>Semestres:</strong> {{ mob.semestres.inicio }} até {{ mob.semestres.fim }}
+                            </p>
+
+                            {% if request.user.is_superuser %}
+                                <a href="{% url 'editar_mobilidade' mob.id %}" class="btn btn-warning btn-sm mt-2">Editar</a>
+                                <form action="{% url 'excluir_mobilidade' mob.id %}" method="post" style="display:inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger btn-sm mt-2">Excluir</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="text-center">Nenhuma mobilidade registrada.</p>
+    {% endif %}
+
+    <div class="mt-4 text-center">
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Voltar ao Dashboard</a>
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Pessoa, Curso, Idioma, PessoaIdioma, Convenio, Instituicao, Pais, Edital, Candidatura, Candidatura_Entrada, Candidatura_Saida, Mobilidade
+from .models import Pessoa, Curso, Idioma, PessoaIdioma, Convenio, Instituicao, Pais, Edital, Candidatura, Candidatura_Entrada, Candidatura_Saida, Mobilidade, Usuario
 from .forms import PessoaForm, CursoForm, ConvenioForm, InstituicaoForm, PaisForm, EditalForm, CandidaturaForm, CandidaturaEntradaForm, CandidaturaSaidaForm, MobilidadeForm
 
 
@@ -32,7 +32,7 @@ class Idioma_PessoaInline(admin.TabularInline):
     
 class PessoaAdmin(admin.ModelAdmin):
     form = PessoaForm
-
+    inlines = [Idioma_PessoaInline]
 
 
 admin.site.register(Pessoa, PessoaAdmin)
@@ -60,7 +60,7 @@ class ConvenioAdmin(admin.ModelAdmin):
 class EditalAdmin(admin.ModelAdmin):
     form = EditalForm
     fields = ['titulo', 'numero_identificador', 'pdf', 'tem_bolsa',
-              'ano_de_publicacao', 'instituicoes', 'inicio', 'fim', 'periodo_de_inscricao']
+              'ano_de_publicacao', 'instituicoes', 'inicio', 'fim', 'periodo_de_inscricao', 'saida']
     filter_horizontal = ('instituicoes',)
     
 
@@ -134,3 +134,6 @@ class MobOutAdmin(admin.ModelAdmin):
 class MobilidadeAdmin(admin.ModelAdmin):
     form = MobilidadeForm
 
+@admin.register(Usuario)
+class UsuarioAdmin(admin.ModelAdmin):
+    list_display = ('user', )

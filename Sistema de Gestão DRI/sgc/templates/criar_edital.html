@@ -1,0 +1,78 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>{% if form.instance.pk %}Editar{% else %}Criar{% endif %} Edital</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container py-5">
+    <h2 class="mb-4 text-center">{% if form.instance.pk %}Editar{% else %}Criar{% endif %} Edital</h2>
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <!-- Título -->
+        <div class="mb-3">
+            <label class="form-label">Título</label>
+            {{ form.titulo }}
+        </div>
+
+        <!-- Número Identificador -->
+        <div class="mb-3">
+            <label class="form-label">Número Identificador</label>
+            {{ form.numero_identificador }}
+        </div>
+
+        <!-- Ano de Publicação -->
+        <div class="mb-3">
+            <label class="form-label">Ano de Publicação</label>
+            {{ form.ano_de_publicacao }}
+        </div>
+
+        <!-- Bolsa -->
+        <div class="mb-3 form-check">
+            {{ form.tem_bolsa }} <label class="form-check-label">Tem Bolsa?</label>
+        </div>
+
+        <!-- Período de inscrição -->
+        <div class="mb-3">
+            <label class="form-label">Início do Período de Inscrição</label>
+            {{ form.inicio }}
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Fim do Período de Inscrição</label>
+            {{ form.fim }}
+        </div>
+        <!-- Campo JSON oculto -->
+        <input type="hidden" name="periodo_de_inscricao" value="{{ form.periodo_de_inscricao.value }}">
+
+        <!-- Instituições -->
+        <div class="mb-3">
+            <label class="form-label">Instituições</label>
+            {{ form.instituicoes }}
+        </div>
+
+        <!-- Tipo: Entrada / Saída -->
+        <div class="mb-3 form-check">
+            {{ form.saida }} <label class="form-check-label">Edital de Saída?</label>
+        </div>
+
+        <!-- PDF -->
+        <div class="mb-3">
+            <label class="form-label">PDF (opcional)</label>
+            {{ form.pdf }}
+        </div>
+
+        <div class="text-center">
+            <button type="submit" class="btn btn-primary">{% if form.instance.pk %}Atualizar{% else %}Criar{% endif %}</button>
+            <a href="{% url 'ver_editais' %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+</body>
+</html>
